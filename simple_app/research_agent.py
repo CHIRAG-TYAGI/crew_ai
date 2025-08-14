@@ -1,0 +1,155 @@
+from typing import List, Dict
+from crewai import Agent, Task, Crew
+import os
+from dotenv import load_dotenv
+from datetime import datetime
+import pytz
+
+# Configure CrewAI to use Groq by default
+os.environ["CREWAI_LLM_PROVIDER"] = "groq"
+os.environ["CREWAI_LLM_MODEL"] = "llama3-8b"
+
+class ResearchAgent:
+    def __init__(self):
+        load_dotenv()
+        self.groq_api_key = os.getenv("GROQ_API_KEY")
+        if not self.groq_api_key:
+            raise ValueError("Groq API key not found in environment variables")
+
+    def analyze_and_combine(self, query: str, local_results: List[str], web_results: List[Dict]) -> Dict:
+        """
+        Use CrewAI to analyze and combine results from both local and web sources
+        """
+        print("\n[INFO] Starting research agent analysis...")
+        print(f"[INFO] Query: {query}")
+        print(f"[INFO] Number of local results: {len(local_results)}")
+        print(f"[INFO] Number of web results: {len(web_results)}")
+        
+        # Get current date and time
+        current_time = datetime.now(pytz.UTC)
+        formatted_time = current_time.strftime("%Y-%m-%d %H:%M:%S UTC")
+        print(f"[INFO] Current time: {formatted_time}")
+        
+        # Create specialized agents
+        researcher = Agent(
+            role='Research Analyst',
+            goal='Analyze and combine information from multiple sources to provide accurate answers',
+            backstory='Expert at analyzing technical papers and web content. Always includes current date/time when relevant.',
+            llm_model='llama3-8b',
+            api_key=self.groq_api_key,
+            provider='groq',
+            llm_config={
+                'model': 'llama3-8b',
+                'provider': 'groq',
+                'config': {
+                    'api_key': self.groq_api_key,
+                    'model': 'llama3-8b',
+                }
+            }
+        )
+
+        fact_checker = Agent(
+            role='Fact Checker',
+            goal='Verify information accuracy and cite sources properly',
+            backstory='Expert at validating technical information and citing sources',
+            llm_model='llama3-8b',
+            api_key=self.groq_api_key,
+            provider='groq',
+            llm_config={
+                'model': 'llama3-8b',
+                'provider': 'groq',
+                'config': {
+                    'api_key': self.groq_api_key,
+                    'model': 'llama3-8b',
+                }
+            }
+        )
+
+        # Create tasks
+        analysis_task = Task(
+            description=f"""
+            Analyze the following information and create a comprehensive answer.
+            Current date and time: {formatted_time}
+            
+            Query: {query}
+            
+            Local Document Information:
+            {local_results}
+            
+            Web Search Results:
+            {[result.get('content', result.get('text', '')) for result in web_results]}
+            
+            Important Instructions:
+            1. If the question asks about current date/time or recent events, always include that information
+            2. Always use web search results when available, especially for current information
+            3. For technical questions, combine information from both the paper and web sources
+            4. Provide a detailed answer with proper citations
+            """,
+            agent=researcher,
+            expected_output="""A comprehensive answer that:
+            1. Addresses the query directly
+            2. Incorporates relevant information from both local and web sources
+            3. Includes current date/time when relevant
+            4. Provides proper citations
+            5. Returns the answer as a string
+            """
+        )
+
+        verification_task = Task(
+            description="""
+            Verify the analyzed information for accuracy and ensure proper citation.
+            Highlight any discrepancies or conflicts between sources.
+            """,
+            agent=fact_checker,
+            expected_output="""A verification report that:
+            1. Confirms the accuracy of the information
+            2. Verifies all citations are correct
+            3. Notes any discrepancies or conflicts
+            4. Returns the verification result as a string
+            """
+        )
+
+        print("[INFO] Creating and running research crew...")
+        
+        try:
+            # Create and run the crew
+            print("[INFO] Creating crew with research and fact-checking agents...")
+            crew = Crew(
+                agents=[researcher, fact_checker],
+                tasks=[analysis_task, verification_task],
+                llm_model='llama3-8b',
+                api_key=self.groq_api_key,
+                provider='groq'
+            )
+
+            print("[INFO] Starting crew analysis...")
+            result = crew.kickoff()
+            print("[INFO] Crew analysis complete")
+            print(f"[INFO] Result type: {type(result)}")
+            
+            # Process the result based on its type
+            if isinstance(result, dict):
+                final_answer = result.get('final_answer', str(result))
+            elif isinstance(result, list) and len(result) > 0:
+                final_answer = result[-1]  # Take the last result (verification)
+            else:
+                final_answer = str(result)
+                
+            print(f"[INFO] Processed result: {final_answer}")
+            result = final_answer
+            
+        except Exception as e:
+            print(f"[ERROR] Error during crew analysis: {str(e)}")
+            raise
+
+        # Process and format the result
+        formatted_result = {
+            "answer": result,
+            "sources": [
+                *[f"Local: {source}" for source in set(local_results)],
+                *[f"Web: {result.get('url', result.get('link', 'Unknown Source'))}" for result in web_results]
+            ]
+        }
+        
+        print("[INFO] Research agent analysis complete")
+        return formatted_result

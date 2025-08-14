@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Research Assistant</title>
+    <style>
+    <div class="container">
+        <h2>Upload PDF</h2>
+        <form id="uploadForm">
+            <div class="form-group">
+                <label for="pdfFile">Select PDF file:</label>
+                <input type="file" id="pdfFile" name="file" accept=".pdf" required>
+            </div>
+            <button type="submit">Upload</button>
+        </form>
+        <div id="uploadStatus"></div>
+    </div>dy {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            background-color: #f5f5f5;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+        }
+        input[type="file"], input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .response-container {
+            margin-bottom: 20px;
+        }
+        .response {
+            white-space: pre-wrap;
+            background-color: #fff;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-top: 20px;
+        }
+        .collapsed {
+            max-height: 100px;
+            overflow: hidden;
+            position: relative;
+        }
+        .collapsed::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 50px;
+            background: linear-gradient(transparent, white);
+        }
+        .toggle-collapse {
+            background-color: #f0f0f0;
+            border: 1px solid #ddd;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px 0;
+        }
+        .timestamp {
+            color: #666;
+            font-size: 0.8em;
+            margin-bottom: 5px;
+        }
+        #uploadStatus {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+        .success {
+            background-color: #dff0d8;
+            color: #3c763d;
+            border: 1px solid #d6e9c6;
+        }
+        .error {
+            background-color: #f2dede;
+            color: #a94442;
+            border: 1px solid #ebccd1;
+        }
+    </style>
+</head>
+<body>
+    <h1>Research Assistant</h1>
+
+    <div class="container">
+        <h2>Upload PDF</h2>
+        <form id="uploadForm">
+            <div class="form-group">
+                <label for="pdfFile">Select PDF file:</label>
+                <input type="file" id="pdfFile" name="file" accept=".pdf" required>
+            </div>
+            <button type="submit">Upload</button>
+        </form>
+    </div>
+
+    <div class="container">
+        <h2>Ask a Question</h2>
+        <form id="queryForm">
+            <div class="form-group">
+                <label for="query">Your Question:</label>
+                <input type="text" id="query" required placeholder="Ask about the paper...">
+            </div>
+            <button type="submit">Ask</button>
+        </form>
+        <div id="responses"></div>
+    </div>
+
+    <script>
+        function showUploadStatus(message, isError = false) {
+            const statusDiv = document.getElementById('uploadStatus');
+            statusDiv.textContent = message;
+            statusDiv.className = isError ? 'error' : 'success';
+            statusDiv.style.display = 'block';
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        function createResponseElement(query, result) {
+            const container = document.createElement('div');
+            container.className = 'response-container';
+            
+            const timestamp = document.createElement('div');
+            timestamp.className = 'timestamp';
+            timestamp.textContent = new Date().toLocaleString();
+            
+            const questionDiv = document.createElement('div');
+            questionDiv.innerHTML = `<strong>Q:</strong> ${query}`;
+            
+            const responseDiv = document.createElement('div');
+            responseDiv.className = 'response collapsed';
+            
+            let html = `<strong>A:</strong><p>${result.answer}</p>`;
+            html += '<h4>Sources:</h4><ul>';
+            result.sources.forEach(source => {
+                if (source.startsWith('Local:')) {
+                    html += `<li>📄 ${source}</li>`;
+                } else {
+                    html += `<li>🌐 <a href="${source.split(': ')[1]}" target="_blank">${source}</a></li>`;
+                }
+            });
+            html += '</ul>';
+            responseDiv.innerHTML = html;
+            
+            const toggleButton = document.createElement('button');
+            toggleButton.className = 'toggle-collapse';
+            toggleButton.textContent = 'Show More';
+            toggleButton.onclick = () => {
+                responseDiv.classList.toggle('collapsed');
+                toggleButton.textContent = responseDiv.classList.contains('collapsed') ? 'Show More' : 'Show Less';
+            };
+            
+            container.appendChild(timestamp);
+            container.appendChild(questionDiv);
+            container.appendChild(responseDiv);
+            container.appendChild(toggleButton);
+            
+            return container;
+        }
+
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fileInput = document.getElementById('pdfFile');
+            const file = fileInput.files[0];
+            if (!file) {
+                showUploadStatus('Please select a file first!', true);
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            const submitButton = e.target.querySelector('button');
+            const originalText = submitButton.textContent;
+            submitButton.disabled = true;
+            submitButton.textContent = 'Uploading...';
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                if (!response.ok) {
+                    throw new Error('Upload failed: ' + response.statusText);
+                }
+                const result = await response.json();
+                showUploadStatus(result.message);
+                fileInput.value = ''; // Clear the file input after successful upload
+            } catch (error) {
+                showUploadStatus('Error uploading file: ' + error, true);
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = originalText;
+            }
+        });
+
+        document.getElementById('queryForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const queryInput = document.getElementById('query');
+            const query = queryInput.value;
+            const responsesDiv = document.getElementById('responses');
+            const submitButton = e.target.querySelector('button');
+            const originalText = submitButton.textContent;
+
+            submitButton.disabled = true;
+            submitButton.textContent = 'Processing...';
+            const loadingDiv = document.createElement('div');
+            loadingDiv.innerHTML = '<p>Researching your question... (This might take a minute)</p>';
+            responsesDiv.insertBefore(loadingDiv, responsesDiv.firstChild);
+
+            try {
+                const response = await fetch('/query', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ text: query })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Query failed: ' + response.statusText);
+                }
+                
+                const result = await response.json();
+                loadingDiv.remove();
+                
+                const responseElement = createResponseElement(query, result);
+                responsesDiv.insertBefore(responseElement, responsesDiv.firstChild);
+                result.sources.forEach(source => {
+                    if (source.startsWith('Local:')) {
+                        html += `<li>📄 ${source}</li>`;
+                    } else {
+                        html += `<li>🌐 <a href="${source.split(': ')[1]}" target="_blank">${source}</a></li>`;
+                    }
+                });
+                html += '</ul>';
+                
+                responseDiv.innerHTML = html;
+            } catch (error) {
+                responseDiv.innerHTML = '<p class="error">Error: ' + error + '</p>';
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = originalText;
+            }
+        });
+    </script>
+</body>
+</html>

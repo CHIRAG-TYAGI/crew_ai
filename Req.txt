@@ -1,0 +1,75 @@
+Problem Statement / Use Case
+
+Introduction: Building an Intelligent Agentic Research Assistant
+
+Create an intelligent research assistant that can help users understand complex technical papers and concepts by combining information from both local document stores and web searches. The assistant should be able to:
+
+Intelligently route user queries to appropriate information sources
+
+Retrieve relevant information from both local document stores and web searches
+
+Generate accurate and contextually relevant responses
+
+Validate the quality of retrieved information
+
+Input Data: “Attention is all you need” research paper (attached here)
+
+Problem Statement / Use Case
+
+Major Components
+
+1. Document Processing and Storage
+
+PDF document ingestion and processing
+
+Vector embeddings generation using suitable embedding model (eg: BAAI/bge-small-en-v1.5 model)
+
+Vector store implementation using suitable vector store (e.g ChromaDB)
+
+Document chunking and indexing
+
+2. Query Routing System
+
+Router agent implementation using CrewAI
+
+Decision logic for source selection (vector store vs web search)
+
+Query classification and routing rules
+
+Problem Statement / Use Case
+
+3. Information Retrieval
+
+Vector store search implementation
+
+Web search integration using Tavily API
+
+Context retrieval and ranking
+
+Multi-source information aggregation
+
+4. Response Generation
+
+LLM integration using appropriate LLM model (eg: Groq's Llama3-8b model)
+
+Groq API can be used to freely access LLM models
+
+Context-aware response generation
+
+Response formatting and structuring
+
+Technical Requirements
+
+Core Technologies
+
+LLM Framework: LangChain
+
+Agent Framework: CrewAI
+
+Vector Database: ChromaDB
+
+Embedding Model: BAAI/bge-small-en-v1.5
+
+LLM Provider: Groq (Llama3-8b)
+
+Search API: Tavily

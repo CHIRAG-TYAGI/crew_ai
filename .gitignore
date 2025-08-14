@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.env
+.venv/
+venv/
+ENV/
+
+# VS Code
+.vscode/
+
+# Logs and databases
+*.log
+*.sqlite
+
+# Project specific
+data/
+*.pdf
