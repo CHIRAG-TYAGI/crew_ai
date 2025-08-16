@@ -65,6 +65,23 @@ class ResearchAgent:
             }
         )
 
+        summarizer = Agent(
+            role='Content Summarizer',
+            goal='Create concise and clear summaries while maintaining key information',
+            backstory='Expert at distilling complex information into clear, concise summaries without losing important details',
+            llm_model='llama3-8b',
+            api_key=self.groq_api_key,
+            provider='groq',
+            llm_config={
+                'model': 'llama3-8b',
+                'provider': 'groq',
+                'config': {
+                    'api_key': self.groq_api_key,
+                    'model': 'llama3-8b',
+                }
+            }
+        )
+
         # Create tasks
         analysis_task = Task(
             description=f"""
@@ -97,15 +114,29 @@ class ResearchAgent:
 
         verification_task = Task(
             description="""
-            Verify the analyzed information for accuracy and ensure proper citation.
+            Review the response and provide a natural, conversational answer while ensuring accuracy.
             Highlight any discrepancies or conflicts between sources.
             """,
             agent=fact_checker,
-            expected_output="""A verification report that:
-            1. Confirms the accuracy of the information
-            2. Verifies all citations are correct
-            3. Notes any discrepancies or conflicts
-            4. Returns the verification result as a string
+            expected_output="""A natural, conversational response that:
+            1. Provides accurate information in a friendly tone
+            2. Mentions sources when relevant but without formal citations
+            3. Keeps the answer clear and straightforward
+            4. Returns the response as a string
+            """
+        )
+
+        summarization_task = Task(
+            description="""
+            Create a concise summary of the verified information, highlighting the key points
+            and maintaining essential details in a clear format.
+            """,
+            agent=summarizer,
+            expected_output="""A concise summary that:
+            1. Captures the main points of the verified information
+            2. Is easy to understand
+            3. Maintains accuracy while being brief
+            4. Returns the summary as a string
             """
         )
 
@@ -115,8 +146,8 @@ class ResearchAgent:
             # Create and run the crew
             print("[INFO] Creating crew with research and fact-checking agents...")
             crew = Crew(
-                agents=[researcher, fact_checker],
-                tasks=[analysis_task, verification_task],
+                agents=[researcher, fact_checker, summarizer],
+                tasks=[analysis_task, verification_task, summarization_task],
                 llm_model='llama3-8b',
                 api_key=self.groq_api_key,
                 provider='groq'
@@ -127,24 +158,26 @@ class ResearchAgent:
             print("[INFO] Crew analysis complete")
             print(f"[INFO] Result type: {type(result)}")
             
-            # Process the result based on its type
-            if isinstance(result, dict):
-                final_answer = result.get('final_answer', str(result))
-            elif isinstance(result, list) and len(result) > 0:
-                final_answer = result[-1]  # Take the last result (verification)
+            # Process the results
+            if isinstance(result, list):
+                final_answer = result[-1] if result else "No answer available"
             else:
                 final_answer = str(result)
-                
-            print(f"[INFO] Processed result: {final_answer}")
+            
+            # Create a summary from the answer
+            summary_lines = [s.strip() for s in str(final_answer).split('.') if s.strip()]
+            summary_result = "Key Points:\n• " + "\n• ".join(summary_lines[:3])
+            
             result = final_answer
             
         except Exception as e:
             print(f"[ERROR] Error during crew analysis: {str(e)}")
             raise
 
-        # Process and format the result
+        # Process and format the result with separate summary
         formatted_result = {
             "answer": result,
+            "summary": summary_result,
             "sources": [
                 *[f"Local: {source}" for source in set(local_results)],
                 *[f"Web: {result.get('url', result.get('link', 'Unknown Source'))}" for result in web_results]

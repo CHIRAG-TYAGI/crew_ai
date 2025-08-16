@@ -38,6 +38,7 @@ class Query(BaseModel):
 
 class Response(BaseModel):
     answer: str
+    summary: str
     sources: List[str]
 
 @app.get("/", response_class=HTMLResponse)
@@ -71,6 +72,7 @@ async def process_query(query: Query):
         if not doc_processor.documents:
             return Response(
                 answer="Please upload a PDF document first.",
+                summary="No document uploaded",
                 sources=[]
             )
         
@@ -109,11 +111,13 @@ async def process_query(query: Query):
                 print("[WARNING] Research agent returned unexpected format:", final_response)
                 return Response(
                     answer="I apologize, but I encountered an error while processing your request.",
+                    summary="Error processing request",
                     sources=[]
                 )
                 
             return Response(
                 answer=final_response["answer"],
+                summary=final_response.get("summary", "No summary available"),
                 sources=final_response.get("sources", [])
             )
         except Exception as e:

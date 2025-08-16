@@ -18,4 +18,6 @@ ENV/
 
 # Project specific
 data/
+mvp/
+data/chroma_db/
 *.pdf
