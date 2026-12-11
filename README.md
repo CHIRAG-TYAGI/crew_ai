@@ -2,6 +2,17 @@
 
 A research assistant application that combines document analysis with web search capabilities.
 
+## Architecture / Agent Flow
+```text
+User Query / PDF
+      |
+      v
+Document Processor + Tavily Web Searcher
+      |
+      v
+FastAPI Research Response
+```
+
 ## Local Development
 
 ### Environment Setup
